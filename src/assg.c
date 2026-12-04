@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <stdbool.h>
 #include "assg.h"
 
@@ -22,7 +23,7 @@ static void swap_nodes(Node **a, Node **b) {
 }
 
 // Node Constructor
-// Standard A*: f = g + h
+// Standard A*: f = g + h (Weighted A* overrides f in main.c)
 Node* create_node(int x, int y, int g, int h, Node *parent) {
     Node *node = malloc(sizeof(Node));
     if (node == NULL) return NULL;
@@ -237,17 +238,11 @@ void closed_list_free(ClosedList *list) {
     list->capacity = 0;
 }
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <stdbool.h>
-#include "assg.h"
-
 typedef struct {
     int x, y, w, h;
 } Wall;
 
-//删除用户输入末尾的换行符
+// 删除用户输入末尾的换行符
 static void trim_line_endings(char *str) {
     size_t len = strlen(str);
     while (len > 0 &&
@@ -256,16 +251,27 @@ static void trim_line_endings(char *str) {
     }
 }
 
-//计算一个节点到终点的估计距离
-static int manhattan_dist(int x1, int y1, int x2, int y2) {
-    return abs(x1 - x2) + abs(y1 - y2);
+// 计算一个节点到终点的曼哈顿距离
+static long long manhattan_dist(long long x1, long long y1, long long x2, long long y2) {
+    long long dx = (x1 > x2) ? (x1 - x2) : (x2 - x1);
+    long long dy = (y1 > y2) ? (y1 - y2) : (y2 - y1);
+    return dx + dy;
 }
 
-// Trace parent pointers and print the complete path
-//从终点沿着 parent 回溯并打印完整路线
+// 计算地形权重 w = floor(5 - 4 * (h / H_max))
+// 使用整数除法避免浮点数精度误差，且 1 <= w <= 5
+static int compute_weight(int h, long long h_max) {
+    if (h_max <= 0) return 5;
+    int w = 5 - (int)((4LL * h + h_max - 1) / h_max);
+    if (w < 1) return 1;
+    if (w > 5) return 5;
+    return w;
+}
+
+// 从终点沿着 parent 回溯并打印完整路线
 static void print_final_path(Node *goal_node) {
-    int path_cap = 256; //数组目前最多能够装多少个 Node 指针。
-    int path_len = 0; //已经放进去多少个 Node 指针。
+    int path_cap = 256;
+    int path_len = 0;
 
     Node **path = malloc(sizeof(Node *) * path_cap);
     if (!path) return;
@@ -273,16 +279,13 @@ static void print_final_path(Node *goal_node) {
     Node *curr = goal_node;
 
     while (curr != NULL) {
-        if (path_len >= path_cap) { //数组满了
+        if (path_len >= path_cap) {
             int new_cap = path_cap * 2;
-            Node **new_path =
-                realloc(path, sizeof(Node *) * new_cap); //扩容
-
+            Node **new_path = realloc(path, sizeof(Node *) * new_cap);
             if (!new_path) {
                 free(path);
-                return; //先释放旧的路径数组，再退出函数。
+                return;
             }
-
             path = new_path;
             path_cap = new_cap;
         }
@@ -292,12 +295,10 @@ static void print_final_path(Node *goal_node) {
     }
 
     printf("Path:\n");
-
     for (int i = path_len - 1; i >= 0; i--) {
         printf("(%d, %d)", path[i]->x, path[i]->y);
         if (i > 0) printf(" ");
     }
-
     printf("\n");
     free(path);
 }
@@ -310,7 +311,6 @@ int main(void) {
     // 1. Read Start
     printf("Start:\n");
     fflush(stdout);
-
     if (fgets(line, sizeof(line), stdin) != NULL) {
         sscanf(line, "(%d, %d)", &start_x, &start_y);
     }
@@ -318,18 +318,16 @@ int main(void) {
     // 2. Read End
     printf("End:\n");
     fflush(stdout);
-
     if (fgets(line, sizeof(line), stdin) != NULL) {
         sscanf(line, "(%d, %d)", &end_x, &end_y);
     }
 
-    // 3. Read Walls保存墙的信息，确定地图边界
+    // 3. Read Walls 保存墙的信息，确定地图边界
     printf("Walls:\n");
     fflush(stdout);
 
     int wall_count = 0;
     int wall_cap = 16;
-
     Wall *walls = malloc(sizeof(Wall) * wall_cap);
     if (!walls) return 1;
 
@@ -340,26 +338,19 @@ int main(void) {
 
     while (fgets(line, sizeof(line), stdin) != NULL) {
         trim_line_endings(line);
-
         if (strcmp(line, "done") == 0) {
             break;
         }
 
         int wx, wy, ww, wh;
-
-        if (sscanf(line, "(%d, %d), %d, %d",
-                   &wx, &wy, &ww, &wh) == 4) {
-
+        if (sscanf(line, "(%d, %d), %d, %d", &wx, &wy, &ww, &wh) == 4) {
             if (wall_count >= wall_cap) {
                 int new_cap = wall_cap * 2;
-                Wall *new_walls =
-                    realloc(walls, sizeof(Wall) * new_cap);
-
+                Wall *new_walls = realloc(walls, sizeof(Wall) * new_cap);
                 if (!new_walls) {
                     free(walls);
                     return 1;
                 }
-
                 walls = new_walls;
                 wall_cap = new_cap;
             }
@@ -382,13 +373,21 @@ int main(void) {
     int height = (int)(max_y - min_y + 1);
 
     printf("SW Corner:\n");
-    printf("(%d, %d), %d, %d\n",
-           (int)min_x, (int)min_y, width, height);
+    printf("(%d, %d), %d, %d\n", (int)min_x, (int)min_y, width, height);
 
-    // Create the wall grid把墙转换成不能进入的格子
-    bool *is_wall =
-        calloc((size_t)width * height, sizeof(bool));
+    // 计算四个外角到目标节点的最大曼哈顿距离 H_max
+    long long h_sw = manhattan_dist(min_x, min_y, end_x, end_y);
+    long long h_se = manhattan_dist(max_x, min_y, end_x, end_y);
+    long long h_nw = manhattan_dist(min_x, max_y, end_x, end_y);
+    long long h_ne = manhattan_dist(max_x, max_y, end_x, end_y);
 
+    long long h_max = h_sw;
+    if (h_se > h_max) h_max = h_se;
+    if (h_nw > h_max) h_max = h_nw;
+    if (h_ne > h_max) h_max = h_ne;
+
+    // Create the wall grid 把墙转换成不能进入的格子
+    bool *is_wall = calloc((size_t)width * height, sizeof(bool));
     if (!is_wall) {
         free(walls);
         return 1;
@@ -397,21 +396,15 @@ int main(void) {
     for (int i = 0; i < wall_count; i++) {
         for (int dy = 0; dy < walls[i].h; dy++) {
             for (int dx = 0; dx < walls[i].w; dx++) {
-
-                int gx = (int)((long long)walls[i].x
-                               + dx - min_x);
-                int gy = (int)((long long)walls[i].y
-                               + dy - min_y);
-
+                int gx = (int)((long long)walls[i].x + dx - min_x);
+                int gy = (int)((long long)walls[i].y + dy - min_y);
                 is_wall[(size_t)gy * width + gx] = true;
             }
         }
     }
-
     free(walls);
 
-    // 4. Initialize and start A* search
-    //创建 Open/Closed List，插入起点
+    // 4. Initialize and start Weighted A* search
     printf("Start Search:\n");
 
     MinHeap open_list;
@@ -429,13 +422,14 @@ int main(void) {
     if (!is_wall[(size_t)start_gy * width + start_gx] &&
         !is_wall[(size_t)end_gy * width + end_gx]) {
 
-        int h_start =
-            manhattan_dist(start_x, start_y, end_x, end_y);
+        int h_start = (int)manhattan_dist(start_x, start_y, end_x, end_y);
+        int w_start = compute_weight(h_start, h_max);
 
-        Node *start_node =
-            create_node(start_x, start_y, 0, h_start, NULL);
-
-        heap_insert(&open_list, start_node);
+        Node *start_node = create_node(start_x, start_y, 0, h_start, NULL);
+        if (start_node != NULL) {
+            start_node->f = 0 + w_start * h_start;
+            heap_insert(&open_list, start_node);
+        }
     }
 
     // Required order: Left, Right, Top, Bottom
@@ -444,9 +438,8 @@ int main(void) {
 
     Node *goal_node = NULL;
 
-    //不断选择最佳节点，检查四周，直到成功或失败
+    // 不断选择最佳节点，检查四周，直到成功或失败
     while (!heap_is_empty(&open_list)) {
-
         Node *current = heap_extract_min(&open_list);
         closed_list_add(&closed_list, current);
 
@@ -462,12 +455,8 @@ int main(void) {
 
         // Explore neighbors
         for (int dir = 0; dir < 4; dir++) {
-
-            long long nx =
-                (long long)current->x + dx_dir[dir];
-
-            long long ny =
-                (long long)current->y + dy_dir[dir];
+            long long nx = (long long)current->x + dx_dir[dir];
+            long long ny = (long long)current->y + dy_dir[dir];
 
             if (nx < min_x || nx > max_x ||
                 ny < min_y || ny > max_y) {
@@ -481,36 +470,37 @@ int main(void) {
                 continue;
             }
 
-            if (closed_list_contains(
-                    &closed_list, (int)nx, (int)ny)) {
+            if (closed_list_contains(&closed_list, (int)nx, (int)ny)) {
                 continue;
             }
 
             int tentative_g = current->g + 1;
-
-            int open_idx =
-                heap_find(&open_list, (int)nx, (int)ny);
+            int open_idx = heap_find(&open_list, (int)nx, (int)ny);
 
             if (open_idx == -1) {
+                int h = (int)manhattan_dist((int)nx, (int)ny, end_x, end_y);
+                int w = compute_weight(h, h_max);
 
-                int h = manhattan_dist(
-                    (int)nx, (int)ny, end_x, end_y);
-
-                Node *neighbor = create_node(
-                    (int)nx, (int)ny,
-                    tentative_g, h, current);
-
-                heap_insert(&open_list, neighbor);
-
-            } else if (
-                tentative_g < open_list.data[open_idx]->g) {
-
+                Node *neighbor = create_node((int)nx, (int)ny, tentative_g, h, current);
+                if (neighbor != NULL) {
+                    neighbor->f = tentative_g + w * h;
+                    heap_insert(&open_list, neighbor);
+                }
+            } else if (tentative_g < open_list.data[open_idx]->g) {
                 open_list.data[open_idx]->parent = current;
 
                 int h = open_list.data[open_idx]->h;
+                int w = compute_weight(h, h_max);
 
-                heap_decrease_key(
-                    &open_list, open_idx, tentative_g, h);
+                heap_decrease_key(&open_list, open_idx, tentative_g, h);
+
+                // 重新用加权公式更新 f 并恢复堆序
+                int updated_idx = heap_find(&open_list, (int)nx, (int)ny);
+                if (updated_idx != -1) {
+                    open_list.data[updated_idx]->f = tentative_g + w * h;
+                    heapify_up(&open_list, updated_idx);
+                    heapify_down(&open_list, updated_idx);
+                }
             }
         }
 
