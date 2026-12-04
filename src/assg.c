@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <stdbool.h>
 #include "assg.h"
 
@@ -39,16 +40,12 @@ Node* create_node(int x, int y, int g, int h, Node *parent) {
 
 // MinHeap (Open List) Functions
 void heap_init(MinHeap *heap) {
-    if (!heap) return;
-
     heap->capacity = 256;
     heap->size = 0;
     heap->data = malloc(sizeof(Node *) * heap->capacity);
 }
 
 void heapify_up(MinHeap *heap, int index) {
-    if (!heap || index <= 0 || index >= heap->size) return;
-
     while (index > 0) {
         int parent = (index - 1) / 2;
 
@@ -63,8 +60,6 @@ void heapify_up(MinHeap *heap, int index) {
 }
 
 void heapify_down(MinHeap *heap, int index) {
-    if (!heap || index < 0 || index >= heap->size) return;
-
     while (true) {
         int smallest = index;
         int left = 2 * index + 1;
@@ -93,7 +88,7 @@ void heapify_down(MinHeap *heap, int index) {
 }
 
 void heap_insert(MinHeap *heap, Node *node) {
-    if (!heap || !node) return;
+    if (!node) return;
 
     if (heap->size >= heap->capacity) {
         int new_capacity = heap->capacity * 2;
@@ -116,7 +111,7 @@ void heap_insert(MinHeap *heap, Node *node) {
 }
 
 Node* heap_extract_min(MinHeap *heap) {
-    if (!heap || heap->size == 0) return NULL;
+    if (heap->size == 0) return NULL;
 
     Node *min_node = heap->data[0];
     heap->size--;
@@ -130,8 +125,6 @@ Node* heap_extract_min(MinHeap *heap) {
 }
 
 int heap_find(const MinHeap *heap, int x, int y) {
-    if (!heap) return -1;
-
     for (int i = 0; i < heap->size; i++) {
         if (heap->data[i]->x == x &&
             heap->data[i]->y == y) {
@@ -147,30 +140,22 @@ void heap_decrease_key(MinHeap *heap,
                        int index,
                        int new_g,
                        int new_h) {
-    if (!heap || index < 0 || index >= heap->size) return;
-
     heap->data[index]->g = new_g;
     heap->data[index]->h = new_h;
     heap->data[index]->f = new_g + new_h;
 
     heapify_up(heap, index);
-    heapify_down(heap, index);
 }
 
 bool heap_is_empty(const MinHeap *heap) {
-    return (!heap || heap->size == 0);
+    return heap->size == 0;
 }
 
 void heap_free(MinHeap *heap) {
-    if (!heap) return;
-
-    if (heap->data) {
-        for (int i = 0; i < heap->size; i++) {
-            free(heap->data[i]);
-        }
-
-        free(heap->data);
+    for (int i = 0; i < heap->size; i++) {
+        free(heap->data[i]);
     }
+    free(heap->data);
 
     heap->data = NULL;
     heap->size = 0;
@@ -179,15 +164,13 @@ void heap_free(MinHeap *heap) {
 
 // Closed List Functions
 void closed_list_init(ClosedList *list) {
-    if (!list) return;
-
     list->capacity = 256;
     list->size = 0;
     list->data = malloc(sizeof(Node *) * list->capacity);
 }
 
 void closed_list_add(ClosedList *list, Node *node) {
-    if (!list || !node) return;
+    if (!node) return;
 
     if (list->size >= list->capacity) {
         int new_capacity = list->capacity * 2;
@@ -209,8 +192,6 @@ void closed_list_add(ClosedList *list, Node *node) {
 bool closed_list_contains(const ClosedList *list,
                           int x,
                           int y) {
-    if (!list) return false;
-
     for (int i = 0; i < list->size; i++) {
         if (list->data[i]->x == x &&
             list->data[i]->y == y) {
@@ -222,26 +203,15 @@ bool closed_list_contains(const ClosedList *list,
 }
 
 void closed_list_free(ClosedList *list) {
-    if (!list) return;
-
-    if (list->data) {
-        for (int i = 0; i < list->size; i++) {
-            free(list->data[i]);
-        }
-
-        free(list->data);
+    for (int i = 0; i < list->size; i++) {
+        free(list->data[i]);
     }
+    free(list->data);
 
     list->data = NULL;
     list->size = 0;
     list->capacity = 0;
 }
-
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <stdbool.h>
-#include "assg.h"
 
 typedef struct {
     int x, y, w, h;
