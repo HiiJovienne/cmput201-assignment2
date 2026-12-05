@@ -268,7 +268,6 @@ static void print_final_path(Node *goal_node) {
         if (i > 0) printf(" ");
     }
 
-    printf("\n");
     free(path);
 }
 
@@ -283,6 +282,7 @@ int main(void) {
 
     if (fgets(line, sizeof(line), stdin) != NULL) {
         sscanf(line, "(%d, %d)", &start_x, &start_y);
+        printf("(%d, %d)\n", start_x, start_y);
     }
 
     // 2. Read End
@@ -291,6 +291,7 @@ int main(void) {
 
     if (fgets(line, sizeof(line), stdin) != NULL) {
         sscanf(line, "(%d, %d)", &end_x, &end_y);
+        printf("(%d, %d)\n", end_x, end_y);
     }
 
     // 3. Read Walls保存墙的信息，确定地图边界
@@ -312,6 +313,7 @@ int main(void) {
         trim_line_endings(line);
 
         if (strcmp(line, "done") == 0) {
+            printf("done\n");
             break;
         }
 
@@ -335,6 +337,7 @@ int main(void) {
             }
 
             walls[wall_count++] = (Wall){wx, wy, ww, wh};
+            printf("(%d, %d), %d, %d\n", wx, wy, ww, wh);
 
             if (wx < min_x) min_x = wx;
             if (wy < min_y) min_y = wy;
@@ -485,14 +488,14 @@ int main(void) {
         }
 
         if (heap_is_empty(&open_list)) {
-            printf("F\n");
+            printf("F");
         } else {
             printf("P\n");
         }
     }
 
     if (goal_node == NULL && closed_list.size == 0) {
-        printf("F\n");
+        printf("F");
     }
 
     // 5. Print final path 打印最终路线，释放申请的内存
